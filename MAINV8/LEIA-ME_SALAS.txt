@@ -1,0 +1,16 @@
+IMPLEMENTACAO DE SALAS - ISC
+
+Controles novos:
+- E na sala 4, perto da chave: coleta a chave.
+- E na sala 3, perto da porta direita: usa a chave e destranca a porta.
+- A passagem secreta tem o ponto de integracao OPEN_SECRET_PASSAGE; a rotina da bomba deve chama-la quando a explosao atingir a parede marcada.
+
+Sequencia implementada:
+1 (spawn_point) --direita--> 2 (segunda_sala) --direita--> 3 (terceira_sala).
+Da sala 3, a porta inferior leva a sala 4 (quarta_sala), onde se coleta a chave.
+A chave abre a porta direita da sala 3, levando a sala 5. A sala 5 usa temporariamente a arte da segunda_sala como placeholder.
+
+A imagem da sala 3 muda para terceira_sala2 apos OPEN_SECRET_PASSAGE e para terceira_sala3 apos destrancar a porta.
+As colisões usam mapas binarios derivados do mapa.s original, com corredores de porta abertos conforme a topologia.
+
+Observacao: o projeto foi editado e passou por verificacoes estaticas de estrutura e tamanho dos dados. Nao foi possivel executar o RARS16_Custom2 nesta sessao; teste a montagem e o jogo no simulador.
