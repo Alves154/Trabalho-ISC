@@ -1,0 +1,312 @@
+MAIN_V28 — animacao de derrota do boss
+==================================
+
+Abra MAIN_V28.asm. Mantenha arquivos .s junto do principal.
+
+V24 - telas e ciclo completo da partida:
+- Abra o Bitmap Display 320x240 e o teclado MMIO, como antes.
+- A tela inicial aparece ao executar. ENTER ou ESPACO inicia.
+- Vida do protagonista igual a zero: tela de morte.
+- Vida do boss igual a zero: tela de vitoria (tiros ou bomba).
+- Se ambos morrerem no mesmo passo, vale a derrota.
+- ENTER ou ESPACO na tela final retorna ao menu inicial.
+  Pressione novamente para comecar uma nova partida.
+- Reinicio restaura HP, inimigos, boss, inventario, portas, chave,
+  bombas, projeteis, posicoes, temporizadores e caches dos buffers.
+- As telas usam os tres BMPs originais, convertidos para BGR332
+  e compactados em 15167 bytes de dados. Nenhuma renderizacao
+  repetitiva ou simulacao durante o menu e telas finais.
+- Para alterar as artes, substitua os BMPs em assets_telas e execute
+  python gerar_telas.py (Pillow, imagens 320x240, ate 16 cores em BGR332).
+- FPS real e entrada de teclado devem ser confirmados no FPGRARS.
+
+HUD (borda superior, fundo transparente):
+- Tres coracoes, correspondentes a 6 HP (meio coracao por dano).
+  Todos os sete estados de coracao sao utilizados.
+- Bombas 00 a 03; chave 00 ou 01; consumida ao destrancar a porta final.
+- Cache independente para os dois buffers: sem mudanca ou
+  sobreposicao, nao faz nenhuma escrita de video na HUD.
+- Fundo/colisao de salas e rotas V11 preservados.
+
+Bombas:
+- O presente da segunda sala (141,49) e um sprite separado do
+  fundo. E coleta +1 bomba, ate 3. Some nos dois buffers.
+- Reaparece no pedestal apos 300 quadros, inclusive se o jogador
+  estiver em outra sala. Se inventario cheio, fica disponivel.
+  A recarga e agora fisica: voltar e coletar, nao ganhar direto.
+- B planta um presente (sprite real), consome 1 bomba e inicia
+  o fusivel de 75 quadros. Uma bomba/explosao simultanea.
+- Animacao usa 7 sprites fornecidos, 3 quadros por etapa
+  (ultimo sprite vazio), com som existente. Area de 48x48:
+  elimina inimigos atingidos e tira 1 HP (meio-coracao) do protagonista se
+  sua caixa dos pes estiver na area, respeitando invulnerabilidade.
+- Explosao aplica dano apenas ao detonar, mesmo fora da sala.
+  A passagem secreta continua abrindo com a bomba no X.
+  Pedras continuam indestrutiveis. Ao usar a chave, ela sai do
+  inventario e nao volta ao pedestal. Porta permanece desbloqueada.
+
+Arquivos:
+- hud_utilizaveis.s: logica da HUD, presente, bomba e explosao.
+- hud_sprites.s: imagens transparentes da HUD, alinhadas em palavras.
+- utilizaveis_sprites.s: bomba e explosoes convertidas para BGR332.
+- sprites_rapidos.s: tabelas atualizadas, mantem desenhador otimizado.
+- assets_hud/: BMPs originais fornecidos.
+- segunda_sala_sem_bomba.bmp: fundo editavel sem presente fixo.
+- gerar_tabelas.py: ferramenta opcional para regenerar tabelas;
+  nao e necessaria para executar o jogo.
+
+Validacao local: regressao V11, 128 testes de renderizacao (32 sprites
+x 4 alinhamentos), todas as 56 combinacoes HUD em ambos os buffers,
+coleta, recarga, limite, detonacao, dano, animacao, passagem secreta.
+FPGRARS/RARS nao disponivel aqui: teste grafico/FPS no simulador
+ainda precisa ser confirmado.
+
+V14:
+- Atirador da sala 2 nasce em (256,140), afastado das pedras e na grade de navegacao.
+- Vidro da passagem secreta permanece ate EXP_TIMER chegar a zero.
+- HUD no topo, sem retangulos pretos; limpa apenas quando o estado muda
+  ou uma entidade toca a regiao. Usa tabelas de desenho rapido.
+
+V15:
+- Coleta da bomba em area ampliada de x=84..212, y=12..128 (posicao do sprite).
+- Sala 4: mapa sem chave preserva todo o gelo; somente 146 pixels da chave
+  foram substituidos por pixels correspondentes do fundo de terceira_sala.bmp.
+- Desenho otimizado com listas sw/sb separadas; apagamento seletivo das palavras
+  opacas dos inimigos e do sprite realmente desenhado do protagonista.
+- Espera de quadro usa apenas o tempo restante do orcamento de 16 ms.
+- Testes locais: 128 combinacoes sprite/alinhamento + 128 apagamentos seletivos,
+  coleta ampliada, 146 pixels da chave, regressao V14. FPS real nao medido.
+
+V16:
+- Simulacao fixa a cada 32 ms (~31 passos/s), com ate 4 passos de
+  recuperacao quando o desenho atrasa. O desenho continua otimizado
+  e so ocorre uma vez apos esses passos. STEP=4 e DIAG_STEP=3 intactos.
+  A velocidade deixa de depender da quantidade de inimigos enquanto
+  o simulador consegue acompanhar o relogio. Em atraso extremo,
+  limita a recuperacao; SIM_TICK_MS permite ajustar o ritmo global.
+  Temporizadores em passos (bombas, tiros, invulnerabilidade) seguem
+  o mesmo relogio; por exemplo, fusivel de 75 passos = 2,4 s.
+- char_ataque.s: 3 sprites de ataque, fundo transparente, convertidos
+  dos BMPs originais em assets_ataque/. I/J/K/L mantem suas direcoes.
+  O sprite acompanha a mira durante o tiro, mesmo andando em outra
+  direcao. Ao parar de atirar, volta ao sprite de caminhada.
+  Para I (cima), usa char_verso, pois o ZIP nao continha ataque de costas.
+  Hitbox e origem de projeteis inalteradas; deslocamento lateral certo.
+- Tabelas de desenho/apagamento atualizadas: 35 sprites. Testes locais
+  passaram em 140 combinacoes sprite/alinhamento e 140 apagamentos,
+  56 estados HUD, transicoes, bombas, chave, pedras, projeteis,
+  velocidade simulada em cargas distintas, diagonais e poses de ataque.
+  O FPS e a sensacao de velocidade precisam de verificacao no FPGRARS.
+
+V17:
+- Jogador atualizado a cada 16 ms (limite teorico de 62,5 FPS).
+  A velocidade continua 125 px/s em linha reta, com passos de 2 px,
+  e 93,75 px/s por eixo na diagonal (alternando 1 e 2 px).
+- Mundo atualizado a cada 32 ms, como na V16: tiros, bombas, dano,
+  explosao e recarga mantem a cadencia e o alcance anteriores.
+- Inimigos andam a cada 64 ms, metade da velocidade da V16,
+  sem reduzir o numero de inimigos ou alterar desvio de pedras.
+- Eventos novos de teclado aplicados apenas ao ultimo passo
+  acumulado; tolerancia da caminhada de 160 ms (antes 256 ms)
+  para reduzir deslocamento residual apos trocar/soltar teclas.
+  O teclado MMIO usado pelo projeto fornece eventos, nao estado
+  continuo de teclas; a tolerancia ainda depende da repeticao.
+- Troca de fundo descarta atraso de carregamento para evitar
+  movimento acumulado ao entrar numa sala.
+- PRINT, CLEAR_SPRITE e DRAW_MAP com lotes de 4/8 operacoes,
+  mesmos pixels e mesma transparencia; sem alterar sprites.
+  Testes de instrucao: perseguidor 2423 -> 1851 no desenho;
+  atirador 1912 -> 1472. Apagamento 1923 -> 1538 e 1816 -> 1455.
+- Testes locais de regressao, ritmo, movimentacao, colisao e sprites.
+  FPS real depende da capacidade do FPGRARS; nao foi medido aqui.
+
+V18:
+- Relogios do jogador (16 ms) e mundo (32 ms), passos, velocidades
+  de projeteis e todos os temporizadores preservados da V17.
+- Movimento dos inimigos: 3 de cada 7 passos de mundo (13,39 px/s
+  por eixo em movimento), 14,3% mais lento que V17 (15,625 px/s).
+  Cooldown dos atiradores nao mudou.
+- render_incremental.s: novo compositor por buffer, 23 slots fixos
+  de sprites, separados por camadas (mesma ordem visual da V17).
+  Compara sprite e posicao com o buffer de destino, restaura apenas
+  objetos alterados/removidos; propaga sobreposicoes de celulas 16x16
+  e redesenha em ordem. HUD, bomba, tiros, inimigos e explosao usam
+  o mesmo compositor. Fundo completo somente quando necessario.
+  Estado extra: 1164 bytes. Sprites e tabelas originais inalterados.
+- Testes locais: todos os anteriores + 120 cenas com comparacao de
+  pixels em ambos os buffers e cadeia de sobreposicoes. Em sala com
+  quatro inimigos parados: 12672 instrucoes na primeira composicao,
+  4562 quando apenas o jogador se move, 953 se nada mudou.
+  Em casos com todos os objetos alterados, ainda pode ser necessario
+  redesenhar todos. FPS real nao medido em FPGRARS.
+
+V19:
+- Contorno preto opaco de 1 pixel restaurado nos sete sprites
+  (4 normais e 3 de ataque). Preto = 0, transparente = 199.
+  Mantidas as dimensoes originais, a hitbox e os deslocamentos.
+  Tabelas rapidas regeneradas; compositor incremental preservado.
+- Cooldown do protagonista: 8 -> 12 passos de mundo (256 -> 384 ms).
+- Cooldown do atirador: 35 -> 48 de recarga (intervalo real de
+  36 -> 49 passos, 1,152 -> 1,568 s). Mantida diferenca inicial de
+  5 passos entre os atiradores da sala 3. Velocidade dos tiros igual.
+- Teclado: margem inicial de 34 passos (544 ms) cobre a pausa
+  antes do autorepeat; repeticoes da mesma direcao usam 12 passos
+  (192 ms). Mudanca de eixo limita a margem residual do outro.
+  O MMIO do projeto nao informa soltura de tecla, entao um toque
+  curto isolado pode continuar por ate 544 ms; depois que ha
+  repeticao, o limite e 192 ms. A velocidade continua 125 px/s.
+  Nenhuma mudanca no relogio do jogador, mundo ou inimigos.
+- Testes locais de repeticao, cooldowns reais, renderizacao e
+  regressoes anteriores. Confirmar resposta do teclado e FPS no
+  FPGRARS; o intervalo de repeticao depende do teclado/sistema.
+
+V20:
+- Contorno fino: parte dos sprites V18, preserva a arte original,
+  adiciona preto apenas quando a cor de borda ainda nao e escura.
+  Nao expande os pixels pretos existentes, evitando borda dupla.
+  Dimensoes e hitboxes preservadas; tabelas rapidas regeneradas.
+- Jogador: 93,75 px/s em linha reta (1/2 px alternados, -25%),
+  diagonal de 1 px por eixo (88,4 px/s no total). Relogio de 16 ms
+  e cadencia de 32 ms do mundo preservados.
+- Limite de recuperacao apos atraso reduzido de 8 para 4 passos:
+  menos saltos por quadro em salas cheias. Se o simulador atrasar
+  mais de 64 ms, a simulacao pode perder ritmo por excesso de carga.
+- Inimigos: mesma velocidade V19, movimento em fases por slot:
+  3 passos a cada 7 ticks para cada inimigo, maximo de 2 movendo
+  por tick em vez de 4. Reduz picos de redesenho; cooldowns intactos.
+  Removidas mensagens de depuracao de HP/morte por golpe no console;
+  sons, dano, HUD e sprites permanecem.
+- Entrada secreta: x de CHAR_POS 137..152, y >=181, ultima tecla
+  de caminhada S e eixo Y ativo para baixo. Antes x 104..196,
+  y >=148 sem exigir direcao. Abrir/voltar da sala continua igual.
+- Regressoes locais: movimentacao, temporizadores, entrada secreta,
+  fases dos inimigos, HUD, explosao e compositor de 120 cenas.
+  FPS real e resposta visual devem ser confirmados no FPGRARS.
+
+V21 - boss:
+- Sala 5 (final): Grinch, sprite unico 64x88 fornecido em
+  assets_boss/grinch.bmp, convertido para BGR332 transparente e
+  incorporado as tabelas de desenho e apagamento incremental.
+- BOSS_HP = 12 (6 coracoes); dano de projeteis e bomba = 1 HP.
+  Morte interrompe movimentos, disparos novos, contato e desenho.
+  HP, posicao e fase persistem ao sair e voltar. HUD do boss sera
+  incorporada quando a arte for enviada; BOSS_MAX_HP=12 e BOSS_HP
+  ja estao disponiveis para isso.
+- BOSS_MODE: 0 perseguidor (125 passos de mundo = 4 s), 1 atirador
+  (4 s). O perseguidor anda 1 pixel por eixo a cada 32 ms, com
+  limites internos da sala final, e causa dano por contato.
+  Atirador permanece parado e dispara bola de neve normal a cada
+  32 passos (1,024 s), usando a mesma colisao e desenho dos tiros
+  inimigos. Depois, volta a perseguir.
+- Hitbox do boss: x+10..x+54, y+8..y+80 (44x72), comparacao por
+  caixa. Ordenacao visual pela base do sprite, para preservar
+  sobreposicoes. Sem HUD nova ou tela de vitoria nesta etapa.
+- Demais salas, velocidade do jogador, cooldowns e mecanicas da
+  V20 preservados. FPS real deve ser confirmado no FPGRARS.
+
+V22 - boss melhorado:
+- Tres padroes: perseguicao atirando (96 ticks), esquiva e rajadas
+  de tres bolas de neve (80 ticks), investida (48 ticks, com
+  preparacao de 10 ticks). Durante a esquiva, aproxima se longe,
+  recua se perto, e circula quando a distancia e intermediaria.
+- Tiros simples a cada 24 ticks (768 ms), rajadas a cada 36 ticks
+  (1,152 s). Pool original de seis projeteis, sem carga adicional
+  de sprites. Contato causa dano em qualquer modo ativo.
+- Ao atingir 6 HP (3 coracoes), uma unica transicao de 94 ticks
+  (3,008 s de combate): invulneravel a tiros e bombas, pisca a
+  cada 4 ticks (128 ms), sem mover, atirar ou causar contato.
+  Depois fica enfurecido: pressao 2 px/tick, investida 3 px/tick,
+  cooldowns de 16 e 28 ticks. Vida e estado persistem na sala.
+- Sprite: 140 pixels pretos nos dois vãos entre os braços e o
+  corpo transformados em transparencia. Resto da arte preservado.
+- Porta final: gatilho de y=78..90, x>=287 na sala 3 e x<=1 na
+  sala 5. Exige D ou A respectivamente (ultima tecla de
+  caminhada e timer ativo). Spawn alinhado em y=84.
+- Testes locais: todos os anteriores, mais tres modos de combate,
+  rajada, invulnerabilidade exata, piscar em ambos buffers,
+  transicao por tiro/bomba, morte persistente e porta precisa.
+  HUD do boss segue aguardando os sprites. FPS no FPGRARS nao medido.
+
+V23 - polimento:
+- Boss preserva corredores de fuga (posicao x=44..212, y=48..96).
+  Persegue e dispara, recua quando muito perto, circula em distancia
+  intermediaria. Investida curta com direcao fixa apos preparacao e
+  recuperacao, sem seguir o jogador durante o golpe. Fase enfurecida
+  alterna 1/2 px por tick, com investida de 3 px/tick.
+- Durante os 94 ticks de invulnerabilidade, continua andando e atirando,
+  pisca como antes; o contato so causa dano nos instantes visiveis.
+  Hitbox de contato reduzida a 36x28 na parte inferior do corpo;
+  hitbox dos tiros que atingem o boss permanece inalterada.
+- Sete sprites do protagonista: paleta harmonizada, contorno preto
+  externo reconstruido com 1 pixel, preservados detalhes internos.
+  Tabelas de renderizacao incremental regeneradas.
+- Mudanca de eixo de movimento limita a inercia residual do outro
+  eixo a 96 ms (antes 192 ms). Velocidade nominal do jogador e
+  cooldowns originais preservados.
+- BLOQUEADO usa mapa de bits de colisoes pre-calculado (3132 bytes),
+  compartilhado pelo jogador e inimigos pequenos. Mantem a regra dos
+  quatro cantos e pedras da versao anterior; fallback para outros mapas.
+  Ao editar layouts/colisoes/pedras, execute python gerar_colisao.py
+  e python gerar_tabelas.py antes de montar o jogo.
+- Testes locais: 900 comparacoes de colisao, 120 cenas aleatorias
+  do compositor, regressoes de HUD, bomba, chave, portas, movimento,
+  invulnerabilidade ativa, investida e morte do boss.
+  FPS real ainda precisa ser medido no FPGRARS.
+- HUD do boss aguarda arte do usuario. Nenhuma tela de derrota/vitoria
+  adicionada nesta versao. Sugestoes para aprovar em outra etapa:
+  derrota ao zerar HP do jogador; vitoria ao matar boss; normalizacao
+  da velocidade diagonal dos tiros; limpeza de rotinas legadas.
+
+V24 corrigida - montagem FPGRARS:
+- Branches de GAME_RESULT agora apontam para rotulos locais.
+  Saltos longos para GAME_DEATH e GAME_VICTORY usam j.
+  Nenhuma alteracao de gameplay ou arte.
+
+V25 - cheat dos desenvolvedores:
+- Durante a partida, pressione V (minusculo) em qualquer sala para
+  derrotar o boss e mostrar imediatamente a tela de vitoria.
+- ENTER ou ESPACO retorna ao menu e permite reiniciar normalmente.
+- Para desativar o atalho, altere DEV_CHEAT para 0 no MAIN_V25.asm.
+- Base: V24 corrigida, sem alteracao da gameplay normal.
+
+V26 - HUD do boss:
+- As 13 artes correspondem a 12..0 HP, meio coracao por hit.
+- Verde RGB (32,121,24) convertido para transparencia; demais cores mantidas.
+- HUD de 112x13 em x=104, y=218, centralizada na borda inferior.
+- Apenas na sala 5. Compositor de 24 slots evita redesenhar HUD
+  inalterada; ambas as memorias de video permanecem sincronizadas.
+- V teleporta para sala 5, boss com 1 HP, sem invulnerabilidade.
+  Abre passagem e porta final, consome chave e cancela bomba/explosao
+  anterior. O boss continua lutando; ultimo golpe aciona a vitoria.
+- DEV_CHEAT=0 desativa o atalho, como antes.
+- Para editar HUD: assets_boss_hud e python gerar_hud_boss.py.
+
+V27 - revisao para apresentacao (base V26):
+- Nenhuma das 57 constantes de gameplay foi alterada.
+- Colisao dos projeteis usa tabelas de bits pre-calculadas, com
+  fallback para a rotina anterior quando o mapa nao for reconhecido.
+  O teste dos pes tambem extrai o bit diretamente; mesma regra.
+- Compositor para de percorrer slots apos o ultimo slot sujo em
+  apagamento e desenho. Ordem de desenho, pixels e hitboxes iguais.
+- V repetido na sala final apos usar o cheat nao recarrega mais o mapa
+  ou reinicia a luta; sair da sala ou reiniciar habilita o cheat novamente.
+- mapa.s continua na pasta, mas a inclusao de dados nao utilizados
+  foi removida. As salas reais em rooms.s permanecem intactas.
+- Se editar mapas/pedras, execute python gerar_colisao.py e
+  python gerar_colisao_proj.py; se editar sprites, regenere as tabelas
+  de renderizacao com python gerar_tabelas.py.
+- Consulte REVISAO_V27.txt para resultados e limitacoes.
+
+V28 - animacao de vitoria:
+- Ao derrotar o boss na sala final, o combate para e os tiros desaparecem.
+- O boss pisca duas vezes, fica em silhueta preta por 380 ms,
+  desaparece e, apos 220 ms, entra a tela de vitoria original.
+- As pausas somam 1180 ms (mais o tempo de renderizacao).
+- A HUD mostra zero HP durante todo o efeito. O HP real continua zero;
+  nenhum passo de simulacao ou entrada de jogo e executado.
+- Silhueta usa a mesma mascara de transparencia do sprite original.
+- Nenhuma constante ou mecanica de combate foi alterada.
+- Se o boss morrer por bomba detonada fora da sala final, mantem a
+  transicao direta para a vitoria, sem teleportar o jogador.
+- Testes locais compararam os sete quadros com referencia pixel a pixel;
+  checados os branches e as constantes. Testar no FPGRARS real.
